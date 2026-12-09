@@ -32,3 +32,4 @@ build/
 # OS temp files
 *.tmp
 *.temp
+.vercel
