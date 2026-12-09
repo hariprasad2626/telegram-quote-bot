@@ -1,13 +1,9 @@
 {
   "version": 2,
-  "framework": "node",
-  "regions": ["bom1"],
+  "framework": "nextjs",
   "functions": {
     "api/*.js": {
       "maxDuration": 30
     }
-  },
-  "env": {
-    "NODE_ENV": "production"
   }
 }
