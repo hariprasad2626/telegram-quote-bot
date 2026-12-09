@@ -1,0 +1,19 @@
+{
+  "last_section": 0,
+  "start_date": "2026-12-09",
+  "total_sections": 115,
+  "categories": {
+    "Association": 26,
+    "The Spiritual Master": 89
+  },
+  "documents": {
+    "sample_book": {
+      "last_idx": 1,
+      "last_sent": "2026-12-09T04:36:25.110759+00:00"
+    },
+    "amrta_vani": {
+      "last_idx": 2,
+      "last_sent": "2026-12-09T04:36:24.234733+00:00"
+    }
+  }
+}

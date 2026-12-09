@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep templates)
+.env
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Production
+.vercel/
+.vercel_build_output/
+
+# Local test files
+dist/
+build/
+
+# OS temp files
+*.tmp
+*.temp

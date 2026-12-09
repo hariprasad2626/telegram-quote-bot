@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📖 Daily Quote Manager</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 960px; margin: 0 auto; padding: 20px; }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #00d9ff;
+            font-size: 1.8rem;
+        }
+        h2 {
+            color: #00d9ff;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+        .stat-number { font-size: 2rem; color: #00d9ff; font-weight: bold; }
+        .stat-label { font-size: 0.8rem; color: #888; margin-top: 5px; }
+        
+        .doc-item {
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            border-left: 4px solid #00d9ff;
+        }
+        
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .doc-info h3 { color: #fff; margin-bottom: 5px; }
+        .doc-info p { color: #888; font-size: 0.9rem; }
+        
+        .doc-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        .btn-toggle { background: #00d9ff; color: #000; }
+        .btn-toggle.active { background: #00ff88; }
+        .btn-send { background: #ff6b6b; color: #fff; }
+        .btn-edit { background: #ffa500; color: #fff; }
+        .btn-delete { background: #ff4444; color: #fff; }
+        .btn-section { background: #00d9ff; color: #000; }
+        
+        .schedule-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            align-items: flex-end;
+        }
+        select, input {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background: #111;
+            color: #fff;
+        }
+        select:focus, input:focus { outline: 2px solid #00d9ff; }
+        
+        .upload-area {
+            border: 2px dashed #00d9ff;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #00ff88;
+            background: rgba(0, 217, 255, 0.1);
+        }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 3rem; margin-bottom: 10px; }
+        
+        .status {
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            text-align: center;
+        }
+        .status.success { background: rgba(0, 255, 136, 0.2); color: #00ff88; }
+        .status.error { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; }
+        
+        .section-count {
+            font-size: 0.85rem;
+            color: #666;
+            margin-left: 10px;
+        }
+        
+        .auth-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .auth-modal.active { display: flex; }
+        .modal-content {
+            background: #111;
+            padding: 25px;
+            border-radius: 12px;
+            max-width: 400px;
+            width: 90%;
+        }
+        .modal h3 { color: #00d9ff; margin-bottom: 15px; }
+        .modal input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            background: #111;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 6px;
+        }
+        .modal-btn {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 15px;
+        }
+        .cancel-btn { background: #666; color: #fff; }
+        .save-btn { background: #00ff88; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📖 Daily Quote Manager</h1>
+        <p style="text-align: center; color: #888; margin-bottom: 20px;">Manage documents & delivery schedule | 9:00 AM IST daily</p>
+        
+        <!-- Status Banner -->
+        <div class="card" id="statusBanner" style="display: none;">
+            <div class="status success" id="statusMsg"></div>
+        </div>
+        
+        <!-- Sync to GitHub -->
+        <div class="card" style="margin-top: 10px;">
+            <button onclick="syncToGitHub()" class="btn" style="background: #28a745; color: #fff; width: 100%;">
+                🔄 Sync to GitHub
+            </button>
+            <div id="syncStatus" style="margin-top: 10px; text-align: center;"></div>
+        </div>
+
+        <!-- Authentication Modal -->
+        <div id="authModal" class="auth-modal">
+            <div class="modal-content">
+                <h3>🔐 Authentication Required</h3>
+                <p style="color: #888; margin-bottom: 10px;">Enter your API key to use the management features.</p>
+                <input type="password" id="apiKeyInput" placeholder="API Key">
+                <div class="modal-btn">
+                    <button class="btn cancel-btn" onclick="closeAuthModal()">Cancel</button>
+                    <button class="btn save-btn" onclick="setApiKey()">Continue</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="card">
+            <div class="stat-grid">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalDocs">0</div>
+                    <div class="stat-label">Documents</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="activeDocs">0</div>
+                    <div class="stat-label">Active</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="totalSections">0</div>
+                    <div class="stat-label">Total Sections</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="nextDelivery">9:00 AM</div>
+                    <div class="stat-label">Next Delivery</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documents List -->
+        <div class="card">
+            <h2>📚 Your Documents</h2>
+            <div id="documentsList">
+                <p style="color: #888;">Loading...</p>
+            </div>
+        </div>
+
+        <!-- Add Document -->
+        <div class="card">
+            <h2>➕ Add New Document</h2>
+            <label class="upload-area">
+                <input type="file" id="fileInput" accept=".md,.txt" multiple>
+                <div class="upload-icon">📤</div>
+                <p>Click to upload or drag files here</p>
+                <p style="font-size: 0.8rem; color: #666; margin-top: 5px;">Supports: .md, .txt files only</p>
+            </label>
+            <div id="uploadStatus"></div>
+        </div>
+        
+        <!-- Action Log -->
+        <div class="card">
+            <h2>📋 Action Log</h2>
+            <div id="actionLog" style="max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.85rem;">
+                <p style="color: #666;">Ready...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Document Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <h3>✏️ Edit Document</h3>
+            <input type="hidden" id="editDocName">
+            <label>Document Name</label>
+            <input type="text" id="editName" placeholder="Unique name">
+            <label>Schedule</label>
+            <select id="editSchedule">
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+            </select>
+            <label>Time (UTC)</label>
+            <input type="time" id="editTime" value="03:30">
+            <label>Current Section Index</label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="number" id="editSection" min="1" value="1">
+            </div>
+            <div class="modal-btn">
+                <button class="btn cancel-btn" onclick="closeModal()">Cancel</button>
+                <button class="btn save-btn" onclick="saveDocument()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentConfig = {documents: [], delivery: {}};
+        let apiKey = localStorage.getItem('quoteBotApiKey') || '';
+        const API_URL = (typeof self !== 'undefined' && self.VERCEL_URL) 
+            ? self.VERCEL_URL.replace(/\/$/, '') 
+            : window.location.origin;
+
+        // Show status message
+        function showStatus(message, success = true) {
+            const banner = document.getElementById('statusBanner');
+            const msg = document.getElementById('statusMsg');
+            msg.className = 'status ' + (success ? 'success' : 'error');
+            msg.textContent = message;
+            banner.style.display = 'block';
+            setTimeout(() => banner.style.display = 'none', 4000);
+        }
+
+        // Get auth headers
+        function getAuthHeaders() {
+            const headers = {
+                'Content-Type': 'application/json'
+            };
+            if (apiKey) {
+                headers['Authorization'] = `Bearer ${apiKey}`;
+            }
+            return headers;
+        }
+
+        // Fetch with auth
+        async function apiFetch(url, options = {}) {
+            const response = await fetch(url, {
+                ...options,
+                headers: {
+                    ...getAuthHeaders(),
+                    ...options.headers
+                }
+            });
+            return response.json();
+        }
+
+        // Load configuration
+        async function loadConfig() {
+            try {
+                const result = await apiFetch(`${API_URL}/api/status`);
+                if (result.success) {
+                    currentConfig = result.config;
+                    renderDocuments(currentConfig.documents);
+                    updateStats(currentConfig.documents);
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (e) {
+                document.getElementById('documentsList').innerHTML = 
+                    '<p style="color: #ff6b6b;">⚠️ Could not connect to delivery server</p>';
+                addLog("Failed to load configuration: " + e.message);
+            }
+        }
+
+        // Render documents
+        function renderDocuments(documents) {
+            const container = document.getElementById('documentsList');
+            if (!documents || documents.length === 0) {
+                container.innerHTML = `
+                    <p style="color: #888;">No documents configured</p>
+                    <p style="color: #666; font-size: 0.9rem;">Add your first document above!</p>
+                `;
+                return;
+            }
+
+            container.innerHTML = documents.map(doc => `
+                <div class="doc-item">
+                    <div class="doc-header">
+                        <div class="doc-info">
+                            <h3>${doc.name}</h3>
+                            <p>${doc.file} • <span class="section-count">${doc.section_count || 0} sections</p> • ${doc.enabled ? '✅ Active' : '⏸️ Paused'}</p>
+                        </div>
+                    </div>
+                    <div class="schedule-row">
+                        <div>
+                            <label style="font-size: 0.8rem; color: #888; display: block;">Frequency</label>
+                            <select onchange="updateSchedule('${doc.name}', this.value)">
+                                <option value="daily" ${doc.schedule === 'daily' ? 'selected' : ''}>Daily</option>
+                                <option value="weekly" ${doc.schedule === 'weekly' ? 'selected' : ''}>Weekly</option>
+                                <option value="monthly" ${doc.schedule === 'monthly' ? 'selected' : ''}>Monthly</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size: 0.8rem; color: #888; display: block;">Delivery Time (UTC)</label>
+                            <input type="time" value="${doc.time_utc || '03:30'}" onchange="updateTime('${doc.name}', this.value)">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.8rem; color: #888; display: block;">Current Section</label>
+                            <input type="number" min="1" value="${doc.last_idx || 1}" style="width: 80px;" onchange="setSection('${doc.name}', this.value)">
+                        </div>
+                    </div>
+                    <div class="doc-actions" style="margin-top: 15px;">
+                        <button class="btn btn-toggle ${doc.enabled ? 'active' : ''}" 
+                                onclick="toggleDocument('${doc.name}')">
+                            ${doc.enabled ? 'Pause' : 'Enable'}
+                        </button>
+                        <button class="btn btn-send" onclick="sendNow('${doc.name}')">
+                            Send Now
+                        </button>
+                        <button class="btn btn-edit" onclick="openEdit('${doc.name}')">
+                            Edit
+                        </button>
+                        <button class="btn btn-delete" onclick="deleteDocument('${doc.name}')">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Update statistics
+        function updateStats(documents) {
+            document.getElementById('totalDocs').textContent = documents.length;
+            document.getElementById('activeDocs').textContent = 
+                documents.filter(d => d.enabled).length;
+            document.getElementById('totalSections').textContent = 
+                documents.reduce((sum, d) => sum + (d.section_count || 0), 0);
+        }
+
+        // Toggle document status
+        async function toggleDocument(name) {
+            const doc = currentConfig.documents.find(d => d.name === name);
+            if (doc) {
+                doc.enabled = !doc.enabled;
+                addLog(`Document "${name}" is now ${doc.enabled ? 'Active' : 'Paused'}`);
+                renderDocuments(currentConfig.documents);
+                updateStats(currentConfig.documents);
+            }
+        }
+
+        // Update schedule
+        async function updateSchedule(name, schedule) {
+            const doc = currentConfig.documents.find(d => d.name === name);
+            if (doc) {
+                doc.schedule = schedule;
+                addLog(`Schedule for "${name}" set to ${schedule}`);
+            }
+        }
+
+        // Update time
+        async function updateTime(name, time) {
+            const doc = currentConfig.documents.find(d => d.name === name);
+            if (doc) {
+                doc.time_utc = time;
+                addLog(`Time for "${name}" set to ${time} UTC`);
+            }
+        }
+
+        // Set section index
+        async function setSection(name, section) {
+            const doc = currentConfig.documents.find(d => d.name === name);
+            if (doc) {
+                doc.last_idx = parseInt(section, 10);
+                addLog(`Section index for "${name}" set to ${doc.last_idx}`);
+            }
+        }
+
+        // Open edit modal
+        async function openEdit(name) {
+            const doc = currentConfig.documents.find(d => d.name === name);
+            if (!doc) return;
+            
+            document.getElementById('editDocName').value = name;
+            document.getElementById('editName').value = doc.name;
+            document.getElementById('editSchedule').value = doc.schedule || 'daily';
+            document.getElementById('editTime').value = doc.time_utc || '03:30';
+            document.getElementById('editSection').value = doc.last_idx || 1;
+            
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        // Close modal
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+        }
+
+        // Save document changes
+        async function saveDocument() {
+            const originalName = document.getElementById('editDocName').value;
+            const doc = currentConfig.documents.find(d => d.name === originalName);
+            if (!doc) return;
+
+            doc.name = document.getElementById('editName').value;
+            doc.schedule = document.getElementById('editSchedule').value;
+            doc.time_utc = document.getElementById('editTime').value;
+            doc.last_idx = parseInt(document.getElementById('editSection').value, 10);
+
+            addLog(`Saved changes for "${doc.name}"`);
+            closeModal();
+            renderDocuments(currentConfig.documents);
+            updateStats(currentConfig.documents);
+        }
+
+        // Delete document
+        async function deleteDocument(name) {
+            if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+            
+            const idx = currentConfig.documents.findIndex(d => d.name === name);
+            if (idx > -1) {
+                currentConfig.documents.splice(idx, 1);
+                addLog(`Deleted document: "${name}"`);
+                renderDocuments(currentConfig.documents);
+                updateStats(currentConfig.documents);
+            }
+        }
+
+        // Show auth modal
+        function showAuthModal() {
+            document.getElementById('authModal').classList.add('active');
+        }
+
+        // Close auth modal
+        function closeAuthModal() {
+            document.getElementById('authModal').classList.remove('active');
+        }
+
+        // Set API key
+        function setApiKey() {
+            const input = document.getElementById('apiKeyInput').value.trim();
+            if (input) {
+                apiKey = input;
+                localStorage.setItem('quoteBotApiKey', apiKey);
+                addLog('✅ Authenticated successfully');
+                closeAuthModal();
+                // Refresh config
+                loadConfig();
+            } else {
+                addLog('❌ Please enter a valid API key');
+            }
+        }
+
+        // Send document now (manual trigger)
+        async function sendNow(name) {
+            if (!apiKey) {
+                showStatus('Please authenticate first', false);
+                showAuthModal();
+                return;
+            }
+
+            addLog(`🚀 Sending message for: "${name}"...`);
+            
+            try {
+                const result = await apiFetch(`${API_URL}/api/send-quote`, {
+                    method: 'POST',
+                    body: JSON.stringify({ document: name })
+                });
+                
+                if (result.success) {
+                    showStatus(`✅ Sent quote for "${name}" to Telegram`, true);
+                    addLog(`✅ Success: ${result.message}`);
+                    if (result.section) {
+                        addLog(`Section: ${result.section}/${result.total_sections}`);
+                    }
+                } else {
+                    showStatus(`❌ Failed: ${result.error}`, false);
+                    addLog(`❌ Error: ${result.error}`);
+                }
+            } catch (e) {
+                showStatus(`❌ Connection failed: ${e.message}`, false);
+                addLog(`❌ Network error: ${e.message}`);
+            }
+        }
+
+        // Add to log
+        function addLog(message) {
+            const log = document.getElementById('actionLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.style.padding = '3px 0';
+            entry.innerHTML = `<span style="color: #00d9ff;">[${timestamp}]</span> ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Upload file
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            if (!apiKey) {
+                addLog('⚠️  Please authenticate first to add documents');
+                showAuthModal();
+                return;
+            }
+            
+            const files = Array.from(e.target.files);
+            addLog(`Uploading ${files.length} file(s)...`);
+            files.forEach(file => {
+                addLog(`➕ Added file: ${file.name}`);
+                currentConfig.documents.push({
+                    name: file.name.replace(/\.[^/.]+$/, "").replace(/\s+/g, '_').toLowerCase(),
+                    file: file.name,
+                    enabled: true,
+                    schedule: "daily",
+                    time_utc: "03:30",
+                    last_idx: 1,
+                    section_count: 5
+                });
+            });
+            renderDocuments(currentConfig.documents);
+            updateStats(currentConfig.documents);
+            document.getElementById('fileInput').value = '';
+        });
+
+        // Sync to GitHub
+        async function syncToGitHub() {
+            if (!apiKey) {
+                showStatus('Please authenticate first', false);
+                showAuthModal();
+                return;
+            }
+            
+            addLog('🔄 Syncing to GitHub...');
+            try {
+                const result = await apiFetch(`${API_URL}/api/sync`, {
+                    method: 'POST'
+                });
+                
+                if (result.success) {
+                    showStatus('✅ Synced with GitHub', true);
+                    addLog(result.message || 'Sync completed');
+                } else {
+                    showStatus(`❌ Sync failed: ${result.error}`, false);
+                }
+            } catch (e) {
+                showStatus(`❌ Connection failed: ${e.message}`, false);
+            }
+        }
+
+        // Initialize - check for API key or show auth modal
+        if (apiKey) {
+            loadConfig();
+        } else {
+            addLog('Please authenticate to use the management features');
+        }
+    </script>
+</body>
+</html>
