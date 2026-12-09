@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "framework": "nodejs",
+  "framework": "node",
   "regions": ["bom1"],
   "functions": {
     "api/*.js": {
