@@ -7,11 +7,6 @@
       "maxDuration": 30
     }
   },
-  "routes": [
-    { "src": "/^api/(.*)$", "dest": "/api/$1" },
-    { "src": "/^manage(.*)$", "dest": "/public/manage.html" },
-    { "src": "/^(.*)$", "dest": "/public/manage.html" }
-  ],
   "env": {
     "NODE_ENV": "production"
   }
