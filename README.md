@@ -28,14 +28,13 @@ repo map and operating manual.
   (Contents: read + Actions: read/write) scoped to the private repo.
 - `AGENTS.md` - the repo map for AI agents.
 
-Everything else in this repository (api/, lib/, data/, public/,
-scripts/, templates/, documents/, WORKFLOW.md, package.json) is the
-RETIRED first-generation system, kept for git history only - it is not
-deployed, not referenced, and safe to ignore.
+That is the whole repository. The retired first-generation quote system
+(api/, lib/, data/...) that once lived here was fully replaced by the
+private repo and has been deleted - it only exists in git history now.
 
 ## Maintenance
 
-- If the heartbeat's dispatch fails: the private repo's
+- If the heartbeat's dispatch fails: the private repo
   `amrta-vani-daily` might have been renamed, or the token expired - check
   the heartbeat run's log; the token is refreshed in this repo's Actions
   secrets.
