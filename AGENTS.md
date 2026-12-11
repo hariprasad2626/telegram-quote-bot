@@ -4,8 +4,10 @@ This public repo has exactly one active job: the **Delivery Heartbeat**
 (`.github/workflows/delivery-heartbeat.yml`, cron `7,37 * * * *`). It
 checks the private repo `hariprasad2626/amrta-vani-daily` every 30
 minutes and dispatches its delivery workflow (`daily-telegram.yml`) when
-anyone is due. Everything else in this repo is retired legacy code from
-the first-generation system - do not build on it, do not "fix" it.
+anyone is due. The repository contains only that workflow plus this
+documentation (README.md, AGENTS.md, .gitignore) - the retired
+first-generation system was deleted; only git history holds it. Do not
+recreate it, do not build on it.
 
 Quick facts for agents:
 
