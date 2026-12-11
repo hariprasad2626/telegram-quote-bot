@@ -1,0 +1,121 @@
+name: Delivery Heartbeat
+
+# The reliable heartbeat for the private amrta-vani-daily delivery system.
+#
+# GitHub's cron scheduler delays and drops scheduled runs on private repos
+# during busy periods (observed: a whole day with zero scheduled runs while
+# the workflow's crons sat correctly in the file). Manual dispatches are
+# never dropped - so this workflow, in a PUBLIC repo (reliable scheduling,
+# free unlimited Actions minutes), checks every half hour whether anyone in
+# the private repo is due for their daily block, and if so fires the
+# delivery workflow there through the dispatch API.
+#
+# The check is cheap and safe:
+#   * reads the private repo's quotes-config.json + state.json (read-only);
+#   * a recipient is due when their own delivery time (UTC) has passed
+#     today, they were not sent today, and their start date is not in the
+#     future (mirrors parser.py's is_due / sent-today / start-date logic;
+#     the engine itself re-checks everything and never double-sends);
+#   * nobody due -> exit in ~10 s with no dispatch (no Actions minutes
+#     burned on the private repo for empty runs).
+#
+# Together with the delivery workflow's own cron entries (which deliver
+# punctually whenever GitHub's scheduler is healthy), every person gets
+# their daily block: punctual when the scheduler cooperates, at most ~30
+# minutes late when it does not - never skipped.
+
+on:
+  schedule:
+    # Every 30 minutes, deliberately off the busy :00/:30 minutes.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check who is due and dispatch the delivery run
+        env:
+          TOKEN: ${{ secrets.DELIVERY_DISPATCH_TOKEN }}
+          REPO: hariprasad2626/amrta-vani-daily
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import json, os, sys, urllib.request
+          from datetime import datetime, timezone
+
+          token = os.environ["TOKEN"]
+          repo = os.environ["REPO"]
+          if not token:
+              print("ERROR: DELIVERY_DISPATCH_TOKEN secret is not set.")
+              sys.exit(1)
+
+          def fetch(path):
+              req = urllib.request.Request(
+                  "https://api.github.com/repos/{}/contents/{}".format(repo, path),
+                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json"},
+              )
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          config = fetch("quotes-config.json")
+          try:
+              state = fetch("state.json")
+          except Exception:
+              state = {"documents": {}}
+
+          now = datetime.now(timezone.utc)
+          now_minutes = now.hour * 60 + now.minute
+          today = now.strftime("%Y-%m-%d")
+          due, skipped = [], []
+
+          for person in config.get("recipients") or []:
+              key = person.get("key")
+              time_utc = person.get("time_utc")
+              if not key or not time_utc:
+                  continue
+              try:
+                  hh, mm = str(time_utc).split(":")
+                  slot = int(hh) * 60 + int(mm)
+              except ValueError:
+                  continue
+              start_date = person.get("start_date")
+              if start_date and start_date > today:
+                  skipped.append("{} (starts {})".format(key, start_date))
+                  continue
+              sent_today = False
+              last = ""
+              for book in person.get("books") or []:
+                  rs = (((state.get("documents") or {}).get(book) or {})
+                          .get("recipients") or {}).get(key) or {}
+                  last = rs.get("last_sent") or last or ""
+                  if (rs.get("last_sent") or "")[:10] == today:
+                      sent_today = True
+                      break
+              if now_minutes >= slot and not sent_today:
+                  due.append("{} at {} (last sent {})".format(key, time_utc, (last or "never")[:10]))
+
+          print("Heartbeat at {} UTC: {} due, {} future-start skipped".format(
+              now.strftime("%H:%M"), len(due), len(skipped)))
+          for line in due:
+              print("  due: " + line)
+          for line in skipped:
+              print("  later: " + line)
+
+          if not due:
+              print("Nobody due - no dispatch this beat.")
+              sys.exit(0)
+
+          req = urllib.request.Request(
+              "https://api.github.com/repos/{}/actions/workflows/daily-telegram.yml/dispatches".format(repo),
+              data=json.dumps({"ref": "main", "inputs": {"send": "due"}}).encode("utf-8"),
+              headers={"Authorization": "Bearer " + token,
+                       "Accept": "application/vnd.github+json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print("Dispatched the delivery run: HTTP {}".format(r.status))
+          EOF
