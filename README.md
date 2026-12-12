@@ -3,7 +3,9 @@
 This public repository has ONE job: run the **Delivery Heartbeat**
 workflow (`.github/workflows/delivery-heartbeat.yml`, cron `7,37 * * * *`),
 which checks the private delivery repository every 30 minutes and fires
-its delivery workflow through the dispatch API whenever anyone is due.
+its delivery workflow through the dispatch API whenever anyone is due
+(with `source: "heartbeat"`, so the private repo's delivery report shows
+who fired each run).
 
 Why a public repo? GitHub's cron scheduler reliably drops and delays
 scheduled runs on **private** repositories (observed: entire days with
@@ -20,10 +22,12 @@ repo map and operating manual.
 ## What lives here
 
 - `.github/workflows/delivery-heartbeat.yml` - the heartbeat. Reads the
-  private repo's `quotes-config.json` + `state.json` (read-only), computes
-  who is due (their own time passed today, not sent today, start date not
-  in the future), and dispatches the private repo's
-  `daily-telegram.yml` when anyone is.
+  private repo's `quotes-config.json` + `state.json` (read-only) and uses
+  the engine's cursor rule: a person is due when any of their books'
+  `next_send_at` (an absolute UTC datetime in state.json) has passed - so a
+  missed slot stays overdue and is delivered late, never skipped. When
+  anyone is due it dispatches the private repo's `daily-telegram.yml`
+  with `{"send":"due","source":"heartbeat"}`.
 - Actions secret `DELIVERY_DISPATCH_TOKEN` - a fine-grained GitHub token
   (Contents: read + Actions: read/write) scoped to the private repo.
 - `AGENTS.md` - the repo map for AI agents.
