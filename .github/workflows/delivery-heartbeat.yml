@@ -3,26 +3,23 @@ name: Delivery Heartbeat
 # The reliable heartbeat for the private amrta-vani-daily delivery system.
 #
 # GitHub's cron scheduler delays and drops scheduled runs on private repos
-# during busy periods (observed: a whole day with zero scheduled runs while
+# during busy periods (observed: entire days with zero scheduled runs while
 # the workflow's crons sat correctly in the file). Manual dispatches are
 # never dropped - so this workflow, in a PUBLIC repo (reliable scheduling,
 # free unlimited Actions minutes), checks every half hour whether anyone in
 # the private repo is due for their daily block, and if so fires the
 # delivery workflow there through the dispatch API.
 #
-# The check is cheap and safe:
-#   * reads the private repo's quotes-config.json + state.json (read-only);
-#   * a recipient is due when their own delivery time (UTC) has passed
-#     today, they were not sent today, and their start date is not in the
-#     future (mirrors parser.py's is_due / sent-today / start-date logic;
-#     the engine itself re-checks everything and never double-sends);
-#   * nobody due -> exit in ~10 s with no dispatch (no Actions minutes
-#     burned on the private repo for empty runs).
+# The check is the engine's own cursor rule: every recipient-book pair in
+# the private repo's state.json carries { next_block, next_send_at } and a
+# person is due when any of their books' next_send_at has passed - an
+# absolute datetime, so a missed slot stays overdue (across the UTC-midnight
+# boundary) and is delivered late, never skipped. Legacy state without a
+# cursor falls back to the same-day heuristic. The engine itself re-checks
+# everything authoritatively and never double-sends.
 #
-# Together with the delivery workflow's own cron entries (which deliver
-# punctually whenever GitHub's scheduler is healthy), every person gets
-# their daily block: punctual when the scheduler cooperates, at most ~30
-# minutes late when it does not - never skipped.
+# Nobody due -> exit in ~10 s with no dispatch (no Actions minutes burned on
+# the private repo for empty runs).
 
 on:
   schedule:
@@ -68,41 +65,63 @@ jobs:
               state = {"documents": {}}
 
           now = datetime.now(timezone.utc)
-          now_minutes = now.hour * 60 + now.minute
+          now_ms = int(now.timestamp() * 1000)
           today = now.strftime("%Y-%m-%d")
-          due, skipped = [], []
+          now_minutes = now.hour * 60 + now.minute
+          due, later = [], []
 
           for person in config.get("recipients") or []:
               key = person.get("key")
-              time_utc = person.get("time_utc")
-              if not key or not time_utc:
+              if not key:
                   continue
-              try:
-                  hh, mm = str(time_utc).split(":")
-                  slot = int(hh) * 60 + int(mm)
-              except ValueError:
-                  continue
-              start_date = person.get("start_date")
-              if start_date and start_date > today:
-                  skipped.append("{} (starts {})".format(key, start_date))
-                  continue
-              sent_today = False
-              last = ""
+              person_due = False
+              next_at = None
+              legacy = False
               for book in person.get("books") or []:
                   rs = (((state.get("documents") or {}).get(book) or {})
                           .get("recipients") or {}).get(key) or {}
-                  last = rs.get("last_sent") or last or ""
-                  if (rs.get("last_sent") or "")[:10] == today:
-                      sent_today = True
-                      break
-              if now_minutes >= slot and not sent_today:
-                  due.append("{} at {} (last sent {})".format(key, time_utc, (last or "never")[:10]))
+                  cursor = rs.get("next_send_at")
+                  if cursor:
+                      try:
+                          when = datetime.fromisoformat(str(cursor))
+                          if when.tzinfo is None:
+                              when = when.replace(tzinfo=timezone.utc)
+                          if when <= now:
+                              person_due = True
+                          elif next_at is None or when < next_at:
+                              next_at = when
+                      except ValueError:
+                          legacy = True
+                  else:
+                      legacy = True
+              if legacy and not person_due:
+                  # Legacy state (no cursor yet): the old same-day heuristic.
+                  time_utc = person.get("time_utc")
+                  if not time_utc:
+                      continue
+                  try:
+                      hh, mm = str(time_utc).split(":")
+                      slot = int(hh) * 60 + int(mm)
+                  except ValueError:
+                      continue
+                  sent_today = False
+                  for book in person.get("books") or []:
+                      rs = (((state.get("documents") or {}).get(book) or {})
+                              .get("recipients") or {}).get(key) or {}
+                      if (rs.get("last_sent") or "")[:10] == today:
+                          sent_today = True
+                          break
+                  if now_minutes >= slot and not sent_today:
+                      person_due = True
+              if person_due:
+                  due.append(key)
+              elif next_at is not None:
+                  later.append("{} (next {})".format(key, next_at.isoformat()))
 
-          print("Heartbeat at {} UTC: {} due, {} future-start skipped".format(
-              now.strftime("%H:%M"), len(due), len(skipped)))
+          print("Heartbeat at {} UTC: {} due".format(now.strftime("%H:%M"), len(due)))
           for line in due:
               print("  due: " + line)
-          for line in skipped:
+          for line in later:
               print("  later: " + line)
 
           if not due:
@@ -111,7 +130,7 @@ jobs:
 
           req = urllib.request.Request(
               "https://api.github.com/repos/{}/actions/workflows/daily-telegram.yml/dispatches".format(repo),
-              data=json.dumps({"ref": "main", "inputs": {"send": "due"}}).encode("utf-8"),
+              data=json.dumps({"ref": "main", "inputs": {"send": "due", "source": "heartbeat"}}).encode("utf-8"),
               headers={"Authorization": "Bearer " + token,
                        "Accept": "application/vnd.github+json"},
               method="POST",
